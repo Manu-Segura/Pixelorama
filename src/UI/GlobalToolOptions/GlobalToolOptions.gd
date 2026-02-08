@@ -6,6 +6,8 @@ extends PanelContainer
 @onready var diagonal_xy_mirror: BaseButton = grid_container.get_node("DiagonalXY")
 @onready var diagonal_x_minus_y_mirror: BaseButton = grid_container.get_node("DiagonalXMinusY")
 @onready var mirror_options: MenuButton = %MirrorOptions
+@onready var tile_propagation: BaseButton = grid_container.get_node("TilePropagation")
+@onready var tile_size_slider: TextureProgressBar = %TileSize
 @onready var pixel_perfect: BaseButton = grid_container.get_node("PixelPerfect")
 @onready var alpha_lock: BaseButton = grid_container.get_node("AlphaLock")
 @onready var dynamics: Button = $"%Dynamics"
@@ -21,6 +23,8 @@ func _ready() -> void:
 	vertical_mirror.button_pressed = Tools.vertical_mirror
 	diagonal_xy_mirror.button_pressed = Tools.diagonal_xy_mirror
 	diagonal_x_minus_y_mirror.button_pressed = Tools.diagonal_x_minus_y_mirror
+	tile_propagation.button_pressed = Tools.tile_propagation
+	tile_size_slider.value = Tools.tile_propagation_size.x
 	pixel_perfect.button_pressed = Tools.pixel_perfect
 	alpha_lock.button_pressed = Tools.alpha_locked
 
@@ -28,6 +32,7 @@ func _ready() -> void:
 func reset_options() -> void:
 	horizontal_mirror.button_pressed = false
 	vertical_mirror.button_pressed = false
+	tile_propagation.button_pressed = false
 	pixel_perfect.button_pressed = false
 	alpha_lock.button_pressed = false
 
@@ -84,6 +89,17 @@ func _on_diagonal_xy_toggled(toggled_on: bool) -> void:
 	if not toggled_on:
 		file_name = "xy_mirror_off.png"
 	Global.change_button_texturerect(texture_button, file_name)
+
+
+func _on_tile_propagation_toggled(toggled_on: bool) -> void:
+	Tools.tile_propagation = toggled_on
+	Global.config_cache.set_value("tools", "tile_propagation", toggled_on)
+
+
+func _on_tile_size_value_changed(value: float) -> void:
+	var s := int(value)
+	Tools.tile_propagation_size = Vector2i(s, s)
+	Global.config_cache.set_value("tools", "tile_propagation_size", Tools.tile_propagation_size)
 
 
 func _on_diagonal_x_minus_y_toggled(toggled_on: bool) -> void:

@@ -24,6 +24,7 @@ var _undo_data := {}
 var _drawer := Drawer.new()
 var _mask := PackedFloat32Array()
 var _mirror_brushes := {}
+var _identical_tiles_map := {}
 
 var _draw_line := false
 var _line_start := Vector2i.ZERO
@@ -347,9 +348,20 @@ func draw_tool(pos: Vector2i) -> void:
 		project.selection_map.lock_selection_rect(project, false)
 
 
+func draw_start(pos: Vector2i) -> void:
+	super.draw_start(pos)
+	_identical_tiles_map.clear()
+	if Tools.tile_propagation:
+		for image in _get_selected_draw_images():
+			_identical_tiles_map[image] = DrawingAlgos.get_identical_tiles(
+				image, Tools.tile_propagation_size
+			)
+
+
 func draw_end(pos: Vector2i) -> void:
 	super.draw_end(pos)
 	_stroke_project = null
+	_identical_tiles_map.clear()
 	_stroke_images = []
 	_circle_tool_shortcut = []
 	_brush_size_dynamics = _brush_size
@@ -537,6 +549,10 @@ func draw_tool_brush(brush_position: Vector2i) -> void:
 		var brush_image: Image = remove_unselected_parts_of_brush(_brush_image, dst)
 		dst = dst_rect.position
 		_draw_brush_image(brush_image, src_rect, dst)
+		if Tools.tile_propagation:
+			for image in _stroke_images:
+				if _identical_tiles_map.has(image):
+					_propagate_brush(image, brush_image, src_rect, dst)
 
 		# Handle Mirroring
 		var mirror_x := (project.x_symmetry_point + 1) - dst.x - src_rect.size.x
@@ -546,16 +562,37 @@ func draw_tool_brush(brush_position: Vector2i) -> void:
 			var x_dst := Vector2i(mirror_x, dst.y)
 			var mirror_brush_x := remove_unselected_parts_of_brush(_mirror_brushes.x, x_dst)
 			_draw_brush_image(mirror_brush_x, _flip_rect(src_rect, brush_size, true, false), x_dst)
+			if Tools.tile_propagation:
+				for image in _stroke_images:
+					if _identical_tiles_map.has(image):
+						_propagate_brush(
+							image, mirror_brush_x, _flip_rect(src_rect, brush_size, true, false), x_dst
+						)
 			if Tools.vertical_mirror:
 				var xy_dst := Vector2i(mirror_x, mirror_y)
 				var mirror_brush_xy := remove_unselected_parts_of_brush(_mirror_brushes.xy, xy_dst)
 				_draw_brush_image(
 					mirror_brush_xy, _flip_rect(src_rect, brush_size, true, true), xy_dst
 				)
+				if Tools.tile_propagation:
+					for image in _stroke_images:
+						if _identical_tiles_map.has(image):
+							_propagate_brush(
+								image,
+								mirror_brush_xy,
+								_flip_rect(src_rect, brush_size, true, true),
+								xy_dst
+							)
 		if Tools.vertical_mirror:
 			var y_dst := Vector2i(dst.x, mirror_y)
 			var mirror_brush_y := remove_unselected_parts_of_brush(_mirror_brushes.y, y_dst)
 			_draw_brush_image(mirror_brush_y, _flip_rect(src_rect, brush_size, false, true), y_dst)
+			if Tools.tile_propagation:
+				for image in _stroke_images:
+					if _identical_tiles_map.has(image):
+						_propagate_brush(
+							image, mirror_brush_y, _flip_rect(src_rect, brush_size, false, true), y_dst
+						)
 
 
 func remove_unselected_parts_of_brush(brush: Image, dst: Vector2i) -> Image:
@@ -656,6 +693,8 @@ func _set_pixel_no_cache(pos: Vector2i, ignore_mirroring := false) -> void:
 	if _is_mask_size_zero:
 		for image in images:
 			_drawer.set_pixel(image, pos, tool_slot.color, ignore_mirroring)
+			if Tools.tile_propagation and _identical_tiles_map.has(image):
+				_propagate_pixel(image, pos, tool_slot.color, ignore_mirroring)
 	else:
 		var i := pos.x + pos.y * _stroke_project.size.x
 		if _mask.size() >= i + 1:
@@ -672,11 +711,56 @@ func _set_pixel_no_cache(pos: Vector2i, ignore_mirroring := false) -> void:
 				_mask[i] = alpha_dynamic
 				for image in images:
 					_drawer.set_pixel(image, pos, tool_slot.color, ignore_mirroring)
+					if Tools.tile_propagation and _identical_tiles_map.has(image):
+						_propagate_pixel(image, pos, tool_slot.color, ignore_mirroring)
 				if overwrite != null:
 					_drawer.color_op.overwrite = overwrite
 		else:
 			for image in images:
 				_drawer.set_pixel(image, pos, tool_slot.color, ignore_mirroring)
+				if Tools.tile_propagation and _identical_tiles_map.has(image):
+					_propagate_pixel(image, pos, tool_slot.color, ignore_mirroring)
+
+
+func _propagate_brush(image: ImageExtended, brush: Image, src_rect: Rect2i, dst: Vector2i) -> void:
+	var tile_size := Tools.tile_propagation_size
+	var center := dst + src_rect.size / 2
+	var tile_pos := Vector2i(
+		floori(center.x / float(tile_size.x)) * tile_size.x,
+		floori(center.y / float(tile_size.y)) * tile_size.y
+	)
+	var data: Dictionary = _identical_tiles_map[image]
+	var tiles_to_groups: Dictionary = data["tiles_to_groups"]
+	var groups: Dictionary = data["groups"]
+	if tiles_to_groups.has(tile_pos):
+		var group_id: int = tiles_to_groups[tile_pos]
+		var rel_pos := dst - tile_pos
+		for other_tile_pos in groups[group_id]:
+			if other_tile_pos == tile_pos:
+				continue
+			var target_dst := other_tile_pos + rel_pos
+			_draw_brush_image(brush, src_rect, target_dst)
+
+
+func _propagate_pixel(
+	image: ImageExtended, pos: Vector2i, color: Color, ignore_mirroring: bool
+) -> void:
+	var tile_size := Tools.tile_propagation_size
+	var tile_pos := Vector2i(
+		floori(pos.x / float(tile_size.x)) * tile_size.x,
+		floori(pos.y / float(tile_size.y)) * tile_size.y
+	)
+	var data: Dictionary = _identical_tiles_map[image]
+	var tiles_to_groups: Dictionary = data["tiles_to_groups"]
+	var groups: Dictionary = data["groups"]
+	if tiles_to_groups.has(tile_pos):
+		var group_id: int = tiles_to_groups[tile_pos]
+		var rel_pos := pos - tile_pos
+		for other_tile_pos in groups[group_id]:
+			if other_tile_pos == tile_pos:
+				continue
+			var target_pos: Vector2i = other_tile_pos + rel_pos
+			_drawer.set_pixel(image, target_pos, color, ignore_mirroring)
 
 
 func _draw_brush_image(_image: Image, _src_rect: Rect2i, _dst: Vector2i) -> void:

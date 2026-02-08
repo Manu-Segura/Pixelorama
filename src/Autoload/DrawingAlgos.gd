@@ -239,6 +239,45 @@ func get_ellipse_points_filled(pos: Vector2i, size: Vector2i, thickness := 1) ->
 	return border + filling
 
 
+func get_identical_tiles(image: Image, tile_size: Vector2i) -> Dictionary:
+	var tiles_to_groups := {}  # Vector2i (tile_pos) -> int (group_id)
+	var groups := {}  # int (group_id) -> Array of Vector2i (tile_positions)
+	var contents_to_group := {}  # int (hash) -> int (group_id)
+
+	var width := image.get_width()
+	var height := image.get_height()
+
+	for y in range(0, height, tile_size.y):
+		if y + tile_size.y > height:
+			break
+		for x in range(0, width, tile_size.x):
+			if x + tile_size.x > width:
+				break
+			var tile_pos := Vector2i(x, y)
+			var tile_image := image.get_region(Rect2i(tile_pos, tile_size))
+			var content_hash := tile_image.get_data().hash()
+
+			if contents_to_group.has(content_hash):
+				var group_id: int = contents_to_group[content_hash]
+				tiles_to_groups[tile_pos] = group_id
+				groups[group_id].append(tile_pos)
+			else:
+				var group_id := contents_to_group.size()
+				contents_to_group[content_hash] = group_id
+				tiles_to_groups[tile_pos] = group_id
+				groups[group_id] = [tile_pos]
+
+	# Optional: remove groups with only one tile to save memory
+	var group_ids := groups.keys()
+	for group_id in group_ids:
+		if groups[group_id].size() <= 1:
+			var pos: Vector2i = groups[group_id][0]
+			tiles_to_groups.erase(pos)
+			groups.erase(group_id)
+
+	return {"tiles_to_groups": tiles_to_groups, "groups": groups}
+
+
 func scale_3x(sprite: Image, tol := 0.196078) -> Image:
 	var scaled := Image.create(
 		sprite.get_width() * 3, sprite.get_height() * 3, sprite.has_mipmaps(), sprite.get_format()

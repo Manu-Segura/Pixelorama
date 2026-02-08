@@ -24,6 +24,7 @@ var _allegro_flood_segments: Array[Segment]
 var _allegro_image_segments: Array[Segment]
 ## Used for _fill_merged_area = true
 var _sample_masks: Dictionary[Frame, Image] = {}
+var _identical_tiles_map := {}
 
 
 class Segment:
@@ -178,6 +179,12 @@ func draw_start(pos: Vector2i) -> void:
 		_pick_color(pos)
 		return
 	_picking_color = false
+	_identical_tiles_map.clear()
+	if Tools.tile_propagation:
+		for image in _get_selected_draw_images():
+			_identical_tiles_map[image] = DrawingAlgos.get_identical_tiles(
+				image, Tools.tile_propagation_size
+			)
 	Global.canvas.selection.transform_content_confirm()
 	_undo_data = _get_undo_data()
 	if !Global.current_project.layers[Global.current_project.current_layer].can_layer_get_drawn():
@@ -217,6 +224,7 @@ func draw_end(pos: Vector2i) -> void:
 	if _picking_color:
 		return
 	_sample_masks.clear()
+	_identical_tiles_map.clear()
 	commit_undo()
 
 
@@ -587,10 +595,12 @@ func _color_segments(image: ImageExtended) -> void:
 		for c in _allegro_image_segments.size():
 			var p := _allegro_image_segments[c]
 			# We don't have to check again whether the point being processed is within the bounds
-			var rect = Rect2(
+			var rect = Rect2i(
 				Vector2i(p.left_position, p.y), Vector2i(p.right_position - p.left_position + 1, 1)
 			)
 			image.fill_rect(rect, color)
+			if Tools.tile_propagation and _identical_tiles_map.has(image):
+				_propagate_rect(image, rect, color)
 		image.convert_rgb_to_indexed()
 	else:
 		# shortcircuit tests for patternfills
@@ -608,6 +618,59 @@ func _set_pixel_pattern(image: ImageExtended, x: int, y: int, pattern_size: Vect
 	var py := (y + _offset_y) % pattern_size.y
 	var pc := _pattern.image.get_pixel(px, py)
 	image.set_pixel_custom(x, y, pc)
+	if Tools.tile_propagation and _identical_tiles_map.has(image):
+		_propagate_pixel(image, Vector2i(x, y), pc)
+
+
+func _propagate_rect(image: ImageExtended, rect: Rect2i, color: Color) -> void:
+	var tile_size := Tools.tile_propagation_size
+	var data: Dictionary = _identical_tiles_map[image]
+	var tiles_to_groups: Dictionary = data["tiles_to_groups"]
+	var groups: Dictionary = data["groups"]
+
+	for y in range(rect.position.y, rect.end.y):
+		var tile_y := floori(y / float(tile_size.y)) * tile_size.y
+		var rel_y := y - tile_y
+		var x := rect.position.x
+		while x < rect.end.x:
+			var tile_x := floori(x / float(tile_size.x)) * tile_size.x
+			var rel_x := x - tile_x
+			var tile_pos := Vector2i(tile_x, tile_y)
+
+			# Find how much of the rect is in the current horizontal tile
+			var x_in_tile := mini(rect.end.x, tile_x + tile_size.x)
+			var width_in_tile := x_in_tile - x
+
+			if tiles_to_groups.has(tile_pos):
+				var group_id: int = tiles_to_groups[tile_pos]
+				for other_tile_pos in groups[group_id]:
+					if other_tile_pos == tile_pos:
+						continue
+					var target_rect := Rect2i(
+						other_tile_pos + Vector2i(rel_x, rel_y), Vector2i(width_in_tile, 1)
+					)
+					image.fill_rect(target_rect, color)
+			x += width_in_tile
+	image.convert_rgb_to_indexed()
+
+
+func _propagate_pixel(image: ImageExtended, pos: Vector2i, color: Color) -> void:
+	var tile_size := Tools.tile_propagation_size
+	var tile_pos := Vector2i(
+		floori(pos.x / float(tile_size.x)) * tile_size.x,
+		floori(pos.y / float(tile_size.y)) * tile_size.y
+	)
+	var data: Dictionary = _identical_tiles_map[image]
+	var tiles_to_groups: Dictionary = data["tiles_to_groups"]
+	var groups: Dictionary = data["groups"]
+	if tiles_to_groups.has(tile_pos):
+		var group_id: int = tiles_to_groups[tile_pos]
+		var rel_pos := pos - tile_pos
+		for other_tile_pos in groups[group_id]:
+			if other_tile_pos == tile_pos:
+				continue
+			var target_pos := other_tile_pos + rel_pos
+			image.set_pixelv_custom(target_pos, color)
 
 
 func commit_undo() -> void:

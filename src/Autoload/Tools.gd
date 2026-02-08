@@ -20,6 +20,8 @@ var horizontal_mirror := false
 var vertical_mirror := false
 var diagonal_xy_mirror := false
 var diagonal_x_minus_y_mirror := false
+var tile_propagation := false
+var tile_propagation_size := Vector2i(8, 8)
 var pixel_perfect := false
 var alpha_locked := false
 
@@ -399,6 +401,10 @@ func _ready() -> void:
 
 	horizontal_mirror = Global.config_cache.get_value("tools", "horizontal_mirror", false)
 	vertical_mirror = Global.config_cache.get_value("tools", "vertical_mirror", false)
+	tile_propagation = Global.config_cache.get_value("tools", "tile_propagation", false)
+	tile_propagation_size = Global.config_cache.get_value(
+		"tools", "tile_propagation_size", Vector2i(8, 8)
+	)
 	pixel_perfect = Global.config_cache.get_value("tools", "pixel_perfect", false)
 	alpha_locked = Global.config_cache.get_value("tools", "alpha_locked", false)
 
@@ -458,6 +464,9 @@ func attempt_config_share(from_idx: int, config: Dictionary = {}) -> void:
 
 func reset_options() -> void:
 	default_color()
+	horizontal_mirror = false
+	vertical_mirror = false
+	tile_propagation = false
 	assign_tool(get_tool(MOUSE_BUTTON_LEFT).tool_node.name, MOUSE_BUTTON_LEFT, true)
 	assign_tool(get_tool(MOUSE_BUTTON_RIGHT).tool_node.name, MOUSE_BUTTON_RIGHT, true)
 
