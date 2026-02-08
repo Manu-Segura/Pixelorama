@@ -352,10 +352,12 @@ func draw_start(pos: Vector2i) -> void:
 	super.draw_start(pos)
 	_identical_tiles_map.clear()
 	if Tools.tile_propagation:
-		for image in _get_selected_draw_images():
-			_identical_tiles_map[image] = DrawingAlgos.get_identical_tiles(
-				image, Tools.tile_propagation_size
-			)
+		var draw_images := _get_selected_draw_images()
+		if not draw_images.is_empty():
+			for image in draw_images:
+				_identical_tiles_map[image] = DrawingAlgos.get_identical_tiles(
+					image, Tools.tile_propagation_size
+				)
 
 
 func draw_end(pos: Vector2i) -> void:
@@ -679,6 +681,10 @@ func _set_pixel(pos: Vector2i, ignore_mirroring := false) -> void:
 
 func _set_pixel_no_cache(pos: Vector2i, ignore_mirroring := false) -> void:
 	if randi() % 100 >= _brush_density:
+		return
+	if not is_instance_valid(_stroke_project):
+		_stroke_project = Global.current_project
+	if not is_instance_valid(_stroke_project):
 		return
 	pos = _stroke_project.tiles.get_canon_position(pos)
 	if Global.current_project.has_selection:

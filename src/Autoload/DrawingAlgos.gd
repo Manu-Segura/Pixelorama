@@ -240,9 +240,14 @@ func get_ellipse_points_filled(pos: Vector2i, size: Vector2i, thickness := 1) ->
 
 
 func get_identical_tiles(image: Image, tile_size: Vector2i) -> Dictionary:
+	if tile_size.x <= 0 or tile_size.y <= 0:
+		return {"tiles_to_groups": {}, "groups": {}}
 	var tiles_to_groups := {}  # Vector2i (tile_pos) -> int (group_id)
 	var groups := {}  # int (group_id) -> Array of Vector2i (tile_positions)
 	var contents_to_group := {}  # int (hash) -> int (group_id)
+
+	if !is_instance_valid(image) or image.is_empty():
+		return {"tiles_to_groups": {}, "groups": {}}
 
 	var width := image.get_width()
 	var height := image.get_height()
@@ -271,8 +276,8 @@ func get_identical_tiles(image: Image, tile_size: Vector2i) -> Dictionary:
 	var group_ids := groups.keys()
 	for group_id in group_ids:
 		if groups[group_id].size() <= 1:
-			var pos: Vector2i = groups[group_id][0]
-			tiles_to_groups.erase(pos)
+			for pos in groups[group_id]:
+				tiles_to_groups.erase(pos)
 			groups.erase(group_id)
 
 	return {"tiles_to_groups": tiles_to_groups, "groups": groups}

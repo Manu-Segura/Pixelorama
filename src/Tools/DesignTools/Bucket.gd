@@ -181,10 +181,12 @@ func draw_start(pos: Vector2i) -> void:
 	_picking_color = false
 	_identical_tiles_map.clear()
 	if Tools.tile_propagation:
-		for image in _get_selected_draw_images():
-			_identical_tiles_map[image] = DrawingAlgos.get_identical_tiles(
-				image, Tools.tile_propagation_size
-			)
+		var draw_images := _get_selected_draw_images()
+		if not draw_images.is_empty():
+			for image in draw_images:
+				_identical_tiles_map[image] = DrawingAlgos.get_identical_tiles(
+					image, Tools.tile_propagation_size
+				)
 	Global.canvas.selection.transform_content_confirm()
 	_undo_data = _get_undo_data()
 	if !Global.current_project.layers[Global.current_project.current_layer].can_layer_get_drawn():
@@ -257,6 +259,8 @@ func fill(pos: Vector2i) -> void:
 
 func fill_in_color(pos: Vector2i) -> void:
 	var project := Global.current_project
+	if not is_instance_valid(project):
+		return
 	if Tools.is_placing_tiles():
 		for cel in _get_selected_draw_cels():
 			if cel is not CelTileMap:

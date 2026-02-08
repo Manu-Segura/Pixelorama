@@ -6,7 +6,7 @@ extends PanelContainer
 @onready var diagonal_xy_mirror: BaseButton = grid_container.get_node("DiagonalXY")
 @onready var diagonal_x_minus_y_mirror: BaseButton = grid_container.get_node("DiagonalXMinusY")
 @onready var mirror_options: MenuButton = %MirrorOptions
-@onready var tile_propagation: BaseButton = grid_container.get_node("TilePropagation")
+@onready var tile_propagation: BaseButton = %TilePropagation
 @onready var tile_size_slider: TextureProgressBar = %TileSize
 @onready var pixel_perfect: BaseButton = grid_container.get_node("PixelPerfect")
 @onready var alpha_lock: BaseButton = grid_container.get_node("AlphaLock")
@@ -16,17 +16,26 @@ extends PanelContainer
 
 func _ready() -> void:
 	Tools.options_reset.connect(reset_options)
-	mirror_options.get_popup().id_pressed.connect(_on_mirror_options_id_pressed)
+	if mirror_options:
+		mirror_options.get_popup().id_pressed.connect(_on_mirror_options_id_pressed)
 	# Resize tools panel when window gets resized
 	get_tree().get_root().size_changed.connect(_on_resized)
-	horizontal_mirror.button_pressed = Tools.horizontal_mirror
-	vertical_mirror.button_pressed = Tools.vertical_mirror
-	diagonal_xy_mirror.button_pressed = Tools.diagonal_xy_mirror
-	diagonal_x_minus_y_mirror.button_pressed = Tools.diagonal_x_minus_y_mirror
-	tile_propagation.button_pressed = Tools.tile_propagation
-	tile_size_slider.value = Tools.tile_propagation_size.x
-	pixel_perfect.button_pressed = Tools.pixel_perfect
-	alpha_lock.button_pressed = Tools.alpha_locked
+	if horizontal_mirror:
+		horizontal_mirror.button_pressed = Tools.horizontal_mirror
+	if vertical_mirror:
+		vertical_mirror.button_pressed = Tools.vertical_mirror
+	if diagonal_xy_mirror:
+		diagonal_xy_mirror.button_pressed = Tools.diagonal_xy_mirror
+	if diagonal_x_minus_y_mirror:
+		diagonal_x_minus_y_mirror.button_pressed = Tools.diagonal_x_minus_y_mirror
+	if tile_propagation:
+		tile_propagation.button_pressed = Tools.tile_propagation
+	if tile_size_slider:
+		tile_size_slider.value = Tools.tile_propagation_size.x
+	if pixel_perfect:
+		pixel_perfect.button_pressed = Tools.pixel_perfect
+	if alpha_lock:
+		alpha_lock.button_pressed = Tools.alpha_locked
 
 
 func reset_options() -> void:
