@@ -156,6 +156,39 @@ offset_bottom = 10.0
 grow_vertical = 2
 texture = ExtResource("6_sw8fy")
 
+[node name="TilePropagation" type="Button" parent="ScrollContainer/CenterContainer/GridContainer" unique_name_in_owner = true groups=["UIButtons"]]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "Tile Propagation
+Changes in identical tiles will be propagated to all other identical tiles"
+mouse_default_cursor_shape = 2
+toggle_mode = true
+
+[node name="TextureRect" type="TextureRect" parent="ScrollContainer/CenterContainer/GridContainer/TilePropagation"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -11.0
+offset_top = -10.0
+offset_right = 11.0
+offset_bottom = 10.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("6")
+stretch_mode = 3
+
+[node name="TileSize" parent="ScrollContainer/CenterContainer/GridContainer" unique_name_in_owner = true instance=ExtResource("14_d1yms")]
+custom_minimum_size = Vector2(50, 0)
+layout_mode = 2
+tooltip_text = "Tile size for propagation"
+min_value = 1.0
+max_value = 256.0
+value = 8.0
+prefix = "S:"
+
 [node name="MirrorOptions" type="MenuButton" parent="ScrollContainer/CenterContainer/GridContainer"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(32, 0)
@@ -551,6 +584,8 @@ suffix = "Pixels per sec"
 [connection signal="toggled" from="ScrollContainer/CenterContainer/GridContainer/Vertical" to="." method="_on_Vertical_toggled"]
 [connection signal="toggled" from="ScrollContainer/CenterContainer/GridContainer/DiagonalXY" to="." method="_on_diagonal_xy_toggled"]
 [connection signal="toggled" from="ScrollContainer/CenterContainer/GridContainer/DiagonalXMinusY" to="." method="_on_diagonal_x_minus_y_toggled"]
+[connection signal="toggled" from="ScrollContainer/CenterContainer/GridContainer/TilePropagation" to="." method="_on_tile_propagation_toggled"]
+[connection signal="value_changed" from="ScrollContainer/CenterContainer/GridContainer/TileSize" to="." method="_on_tile_size_value_changed"]
 [connection signal="toggled" from="ScrollContainer/CenterContainer/GridContainer/PixelPerfect" to="." method="_on_PixelPerfect_toggled"]
 [connection signal="toggled" from="ScrollContainer/CenterContainer/GridContainer/AlphaLock" to="." method="_on_alpha_lock_toggled"]
 [connection signal="pressed" from="ScrollContainer/CenterContainer/GridContainer/Dynamics" to="." method="_on_Dynamics_pressed"]
